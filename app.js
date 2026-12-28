@@ -1,6 +1,6 @@
 /**
  * 启蒙星球
- * 学科化任务结构 + Edge/Microsoft TTS + 答题反馈
+ * 科目化题库 + 系统中文/美式英语语音 + 自适应练习
  */
 'use strict';
 
@@ -8,6 +8,7 @@ var appData = null;
 var currentModuleIndex = 0;
 var currentQuestionIndex = 0;
 var selectedVoice = null;
+var selectedVoiceLocale = 'zh-CN';
 var voices = [];
 var voiceEnabled = true;
 var autoNextTimer = null;
@@ -68,6 +69,7 @@ function bindElements() {
   el.prevQuestionBtn = $('prev-question-btn');
   el.nextQuestionBtn = $('next-question-btn');
   el.voiceSelect = $('voice-select');
+  el.voicePreviewBtn = $('voice-preview-btn');
   el.voiceToggle = $('voice-toggle');
   el.voiceToggleIcon = $('voice-toggle-icon');
   el.voiceToggleText = $('voice-toggle-text');
@@ -428,73 +430,79 @@ function initSpeech() {
   if (!('speechSynthesis' in window)) {
     voiceEnabled = false;
     if (el.voiceToggle) el.voiceToggle.disabled = true;
-    if (el.voiceSelect) el.voiceSelect.disabled = true;
+    if (el.voicePreviewBtn) el.voicePreviewBtn.disabled = true;
+    if (el.voiceSelect) {
+      el.voiceSelect.disabled = true;
+      el.voiceSelect.innerHTML = '<option value="">此设备不支持系统朗读</option>';
+    }
     return;
   }
   loadVoices();
   window.speechSynthesis.onvoiceschanged = loadVoices;
 }
 
+function localeKey(voice) {
+  return String(voice && voice.lang || '').replace(/_/g, '-').toLowerCase();
+}
+
 function loadVoices() {
   if (!('speechSynthesis' in window)) return;
   voices = window.speechSynthesis.getVoices()
     .filter(function(voice) {
-      var lang = String(voice.lang || '').toLowerCase();
-      return lang.indexOf('zh') === 0 || lang.indexOf('en') === 0;
+      var locale = localeKey(voice);
+      return locale === 'zh-cn' || locale === 'en-us';
     })
-    .sort(function(a, b) {
-      return voiceScore(b) - voiceScore(a);
-    });
+    .sort(function(a, b) { return voiceScore(b) - voiceScore(a); });
+  var preferred = voices.find(function(voice) { return localeKey(voice) === selectedVoiceLocale.toLowerCase(); });
+  selectedVoice = preferred || voices.find(function(voice) { return localeKey(voice) === 'zh-cn'; }) || null;
   renderVoiceSelect();
 }
 
 function voiceScore(voice) {
-  var name = String(voice.name || '');
+  var name = String(voice && voice.name || '');
   var score = 0;
-  if (/Microsoft/i.test(name)) score += 4;
-  if (/Neural|Xiaoxiao|Yunxi|Jenny|Huihui|Yaoyao|Kangkang/i.test(name)) score += 3;
-  if (String(voice.lang || '').toLowerCase().indexOf('zh') === 0) score += 1;
+  if (/natural/i.test(name)) score += 8;
+  if (/neural/i.test(name)) score += 7;
+  if (/enhanced|premium/i.test(name)) score += 5;
+  if (/online/i.test(name)) score += 3;
+  if (/Microsoft/i.test(name)) score += 1;
   return score;
+}
+
+function bestVoiceFor(locale) {
+  var wanted = String(locale || '').toLowerCase();
+  return voices.find(function(voice) { return localeKey(voice) === wanted; }) || null;
 }
 
 function renderVoiceSelect() {
   if (!el.voiceSelect) return;
   el.voiceSelect.innerHTML = '';
-  if (!voices.length) {
-    var empty = document.createElement('option');
-    empty.value = '';
-    empty.textContent = '系统语音';
-    el.voiceSelect.appendChild(empty);
-    return;
-  }
-  voices.forEach(function(voice, index) {
+  [
+    { locale: 'zh-CN', label: '中文普通话' },
+    { locale: 'en-US', label: '美式英语' }
+  ].forEach(function(profile) {
+    var voice = bestVoiceFor(profile.locale.toLowerCase());
     var option = document.createElement('option');
-    option.value = String(index);
-    option.textContent = cleanVoiceName(voice.name);
+    option.value = profile.locale;
+    option.textContent = voice
+      ? profile.label + ' · ' + cleanVoiceName(voice.name)
+      : profile.label + ' · 设备未提供';
     el.voiceSelect.appendChild(option);
   });
-  selectedVoice = voices[0];
-  el.voiceSelect.value = '0';
+  el.voiceSelect.value = selectedVoiceLocale;
 }
 
 function cleanVoiceName(name) {
-  return String(name || '语音')
-    .replace('Microsoft ', '')
-    .replace(' - Chinese (Simplified, PRC)', '')
-    .replace(' - English (United States)', '');
+  return String(name || '系统语音')
+    .replace(/^Microsoft\s+/i, '')
+    .replace(/\s*[-(]\s*(Chinese.*|English.*|United States).*$/i, '')
+    .replace(/\s+Online\s*\(Natural\)/i, '');
 }
 
 function pickVoice(lang) {
-  if (!voices.length) return null;
-  var prefix = String(lang || 'zh-CN').toLowerCase().indexOf('en') === 0 ? 'en' : 'zh';
-  if (selectedVoice && String(selectedVoice.lang || '').toLowerCase().indexOf(prefix) === 0) {
-    return selectedVoice;
-  }
-  return voices.find(function(voice) {
-    return String(voice.lang || '').toLowerCase().indexOf(prefix) === 0 && /Microsoft|Neural|Jenny|Xiaoxiao/i.test(String(voice.name || ''));
-  }) || voices.find(function(voice) {
-    return String(voice.lang || '').toLowerCase().indexOf(prefix) === 0;
-  }) || voices[0];
+  var target = String(lang || 'zh-CN').toLowerCase().indexOf('en') === 0 ? 'en-us' : 'zh-cn';
+  if (selectedVoice && localeKey(selectedVoice) === target) return selectedVoice;
+  return bestVoiceFor(target);
 }
 
 function speak(text, lang) {
@@ -502,8 +510,10 @@ function speak(text, lang) {
   window.speechSynthesis.cancel();
   var utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = lang || 'zh-CN';
-  utterance.rate = appData && appData.ttsConfig ? appData.ttsConfig.rate || 0.9 : 0.9;
-  utterance.pitch = appData && appData.ttsConfig ? appData.ttsConfig.pitch || 1 : 1;
+  var isEnglish = String(utterance.lang).toLowerCase().indexOf('en') === 0;
+  var ttsConfig = appData && appData.ttsConfig ? appData.ttsConfig : {};
+  utterance.rate = isEnglish ? (ttsConfig.rateEn || 0.88) : (ttsConfig.rateZh || 0.88);
+  utterance.pitch = ttsConfig.pitch || 1;
   var voice = pickVoice(utterance.lang);
   if (voice) utterance.voice = voice;
   window.speechSynthesis.speak(utterance);
@@ -837,8 +847,17 @@ function bindEvents() {
 
   if (el.voiceSelect) {
     el.voiceSelect.addEventListener('change', function() {
-      var index = Number(el.voiceSelect.value);
-      if (!Number.isNaN(index) && voices[index]) selectedVoice = voices[index];
+      selectedVoiceLocale = el.voiceSelect.value || 'zh-CN';
+      selectedVoice = bestVoiceFor(selectedVoiceLocale.toLowerCase());
+    });
+  }
+  if (el.voicePreviewBtn) {
+    el.voicePreviewBtn.addEventListener('click', function() {
+      if (selectedVoiceLocale === 'en-US') {
+        speak('Hello! Let\'s read together. Take your time and enjoy learning.', 'en-US');
+      } else {
+        speak('你好，我们一起读一读。慢慢来，想清楚再回答。', 'zh-CN');
+      }
     });
   }
 

@@ -206,10 +206,12 @@ img { display: block; max-width: 100%; }
   .brand-icon { width: 39px; height: 39px; border-radius: 14px; }
   .brand strong { font-size: .9rem; }
   .brand small { font-size: .66rem; }
-  .topbar-actions { gap: 6px; }
+  .topbar-actions { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 64%; }
   .voice-label { display: none; }
-  .voice-select { max-width: 115px; min-height: 36px; padding: 0 8px; font-size: .73rem; }
-  .icon-control { min-height: 36px; padding: 0 10px; font-size: .72rem; }
+  .voice-select { max-width: 96px; min-height: 36px; padding: 0 7px; font-size: .68rem; }
+  .icon-control { min-height: 36px; padding: 0 8px; font-size: .7rem; }
+  #voice-toggle-text { display: none; }
+  .voice-preview-btn { width: 38px; padding: 0; }
   .page { padding-top: 12px; }
   .welcome { grid-template-columns: minmax(0,1fr) 84px; gap: 8px; min-height: 0; padding: 20px 17px; border-radius: 25px; }
   .welcome h1 { font-size: 1.75rem; }
