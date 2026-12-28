@@ -1,0 +1,8 @@
+{
+  "version": "2026.12.28-empty",
+  "engine": "MOSS-TTS-Nano",
+  "license": "Apache-2.0 (verify model files and bundled audio individually before redistribution)",
+  "defaultLocale": "zh-CN",
+  "audio": {},
+  "note": "Place authorized generated audio under assets/audio/ and add question-id keys here. No audio is bundled yet."
+}

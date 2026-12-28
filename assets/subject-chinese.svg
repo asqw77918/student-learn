@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="语文学习图标">
-  <defs><linearGradient id="paper" x1="20" y1="18" x2="140" y2="145"><stop stop-color="#fff7e8"/><stop offset="1" stop-color="#eadcc5"/></linearGradient><linearGradient id="cover" x1="38" y1="41" x2="126" y2="130"><stop stop-color="#c66f59"/><stop offset="1" stop-color="#934c45"/></linearGradient></defs>
-  <rect width="160" height="160" rx="42" fill="#e9eff1"/><circle cx="122" cy="38" r="19" fill="#f2d9a7"/>
-  <path d="M27 47c19-8 37-6 52 6v69c-17-11-33-12-52-4V47Z" fill="url(#cover)" stroke="#80483f" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M133 47c-19-8-37-6-54 6v69c17-11 35-12 54-4V47Z" fill="url(#paper)" stroke="#8b6c57" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M43 63c10-3 19-2 27 3M43 76c10-3 18-2 27 3M95 65c10-4 19-4 27-1M95 79c10-4 19-4 27-1" stroke="#d5bca0" stroke-width="3" stroke-linecap="round"/>
-  <path d="M80 53v70" stroke="#735a4d" stroke-width="3"/>
-  <circle cx="53" cy="101" r="13" fill="#f5e7ca"/><path d="M53 92v18M46 101h14" stroke="#b25d50" stroke-width="3" stroke-linecap="round"/>
-  <path d="M119 105l9 9-18 18-10-1 1-10 18-16Z" fill="#6f9180" stroke="#fff7e8" stroke-width="3" stroke-linejoin="round"/>
+  <defs><linearGradient id="bg-cn" x1="20" y1="12" x2="140" y2="148"><stop stop-color="#F3F8F7"/><stop offset="1" stop-color="#DCE9E8"/></linearGradient><linearGradient id="page-cn" x1="53" y1="46" x2="119" y2="123"><stop stop-color="#FFF8E8"/><stop offset="1" stop-color="#E8D8BB"/></linearGradient></defs>
+  <rect x="6" y="6" width="148" height="148" rx="42" fill="url(#bg-cn)"/>
+  <circle cx="120" cy="38" r="16" fill="#F1D49A"/>
+  <path d="M28 49c18-7 35-4 52 7v67c-18-10-34-12-52-5V49Z" fill="#668A78" stroke="#4F7464" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M132 49c-18-7-35-4-52 7v67c18-10 34-12 52-5V49Z" fill="url(#page-cn)" stroke="#758E87" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M80 57v66" stroke="#758E87" stroke-width="3"/>
+  <path d="M42 68c11-3 21-2 29 2M42 82c11-3 21-2 29 2M91 69c11-3 21-2 29 2M91 83c11-3 21-2 29 2" stroke="#B7A88B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M54 105h12M98 105h12" stroke="#D9826C" stroke-width="4" stroke-linecap="round"/>
 </svg>

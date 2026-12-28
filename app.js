@@ -16,6 +16,7 @@ var studyTimer = null;
 var deferredInstallPrompt = null;
 var practiceSession = null;
 var lastAdaptiveNote = '';
+var staticVoiceAssets = {};
 
 var STORAGE_KEY = 'star_sprout_grade1_progress_v2';
 var LEGACY_STORAGE_KEYS = ['star_sprout_grade1_progress_v1', 'qimeng_planet_subject_progress_v1'];
@@ -36,9 +37,9 @@ var progress = {
 };
 
 var moduleIconMap = {
-  chinese: './assets/subjects/chinese.svg',
-  math: './assets/subjects/math.svg',
-  science: './assets/subjects/science.svg'
+  chinese: './assets/subject-chinese.svg',
+  math: './assets/subject-math.svg',
+  science: './assets/subject-science.svg'
 };
 
 var el = {};
@@ -546,27 +547,52 @@ async function playQuestion(question) {
   stopRecording();
   var generation = playbackGeneration;
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  var blob = null;
-  try { if (recordingKey(question)) blob = await audioStore('get', recordingKey(question)); } catch (_) { /* system fallback */ }
-  if (generation !== playbackGeneration) return;
-  var source = '';
-  var objectUrl = '';
-  if (blob) { objectUrl = URL.createObjectURL(blob); source = objectUrl; }
-  else if (question.audio) {
+  var source = staticVoiceAssets[question.id] || question.audio || '';
+  if (source) {
     try {
-      var url = new URL(question.audio, document.baseURI);
+      var url = new URL(source, document.baseURI);
       var base = new URL('./', document.baseURI);
-      if (url.origin === base.origin && url.pathname.startsWith(base.pathname)) source = url.href;
-    } catch (_) { /* invalid path */ }
+      if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) source = '';
+      else source = url.href;
+    } catch (_) { source = ''; }
   }
-  if (!source) { speak(question.tts || question.prompt, question.lang); return; }
-  var audio = new Audio(source);
-  activeRecording = audio;
-  audio.dataset.objectUrl = objectUrl;
-  audio.onended = function() { if (activeRecording === audio) stopRecording(); };
-  try { await audio.play(); } catch (_) {
-    if (generation === playbackGeneration) { stopRecording(); speak(question.tts || question.prompt, question.lang); }
+  async function fallbackToLocalOrSystem() {
+    if (activeRecording && !activeRecording.dataset.objectUrl) {
+      activeRecording.pause();
+      activeRecording = null;
+    }
+    if (generation !== playbackGeneration) return;
+    var localBlob = null;
+    try { if (recordingKey(question)) localBlob = await audioStore('get', recordingKey(question)); } catch (_) { /* system fallback */ }
+    if (generation !== playbackGeneration) return;
+    if (localBlob) {
+      var objectUrl = URL.createObjectURL(localBlob);
+      var localAudio = new Audio(objectUrl);
+      activeRecording = localAudio;
+      localAudio.dataset.objectUrl = objectUrl;
+      localAudio.onended = function() { if (activeRecording === localAudio) stopRecording(); };
+      try { await localAudio.play(); return; } catch (_) { stopRecording(); }
+    }
+    speak(question.tts || question.prompt, question.lang);
   }
+  if (source) {
+    var staticAudio = new Audio(source);
+    var staticFallbackStarted = false;
+    activeRecording = staticAudio;
+    staticAudio.onended = function() { if (activeRecording === staticAudio) stopRecording(); };
+    staticAudio.onerror = function() {
+      if (!staticFallbackStarted) {
+        staticFallbackStarted = true;
+        fallbackToLocalOrSystem();
+      }
+    };
+    try { await staticAudio.play(); return; } catch (_) {
+      staticFallbackStarted = true;
+      await fallbackToLocalOrSystem();
+      return;
+    }
+  }
+  await fallbackToLocalOrSystem();
 }
 async function saveQuestionAudio(file) {
   var question = getCurrentQuestion();
@@ -902,6 +928,13 @@ async function loadContent() {
     var response = await fetch('./data/content.json', { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     appData = await response.json();
+    try {
+      var audioResponse = await fetch('./data/voice-assets.json', { cache: 'no-store' });
+      if (audioResponse.ok) {
+        var audioData = await audioResponse.json();
+        staticVoiceAssets = audioData && audioData.audio && typeof audioData.audio === 'object' ? audioData.audio : {};
+      } else staticVoiceAssets = {};
+    } catch (_) { staticVoiceAssets = {}; }
     (appData.modules || []).forEach(function(module) {
       (module.questions || []).forEach(function(question, index) {
         if (!question.id) question.id = module.id + '-' + String(index + 1).padStart(3, '0');

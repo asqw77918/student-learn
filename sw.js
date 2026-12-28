@@ -1,14 +1,14 @@
 // Cache names include the registration scope so other GitHub Pages projects
 // on the same origin cannot have their caches deleted by this application.
 const PREFIX = 'star-sprout:' + self.registration.scope + ':';
-const CACHE_NAME = PREFIX + 'v5.3.0';
+const CACHE_NAME = PREFIX + 'v5.4.0';
 const APP_SHELL = [
   './index.html', './styles.css', './app.js', './manifest.json',
   './assets/icon.svg', './assets/favicon.ico', './assets/favicon-32.png', './assets/sprout-180.png',
   './assets/sprout-192.png', './assets/sprout-512.png',
   './assets/sprout-maskable-192.png', './assets/sprout-maskable-512.png',
   './assets/subject-chinese.svg', './assets/subject-math.svg',
-  './assets/subject-science.svg', './data/content.json'
+  './assets/subject-science.svg', './data/content.json', './data/voice-assets.json'
 ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
