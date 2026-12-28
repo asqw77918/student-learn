@@ -1,4 +1,4 @@
-const CACHE_NAME = "qimeng-planet-reward-ring-v3.1.0";
+const CACHE_NAME = "star-sprout-grade1-v4.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",

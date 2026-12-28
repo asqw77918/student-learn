@@ -3,173 +3,94 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#7c5cff" />
+  <meta name="theme-color" content="#e8eff6" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="启蒙星球" />
-  <meta name="description" content="启蒙星球：每天30分钟，轻松准备入学" />
-  <title>启蒙星球 | 每天30分钟，轻松准备入学</title>
+  <meta name="apple-mobile-web-app-title" content="星芽课堂" />
+  <meta name="description" content="星芽课堂：面向小学一年级的语文、数学、科学互动学习平台" />
+  <title>星芽课堂 · 一年级学习乐园</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
   <div id="app" class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <img src="./assets/icon.svg" alt="启蒙星球" class="brand-icon" />
-        <div>
-          <strong>启蒙星球</strong>
-          <span>每天30分钟，轻松准备入学</span>
-        </div>
-      </div>
+    <header class="topbar glass">
+      <a class="brand" href="#home" aria-label="星芽课堂首页">
+        <img src="./assets/icon.svg" alt="" class="brand-icon" />
+        <span><strong>星芽课堂</strong><small>一年级 · 今天也有新发现</small></span>
+      </a>
       <div class="topbar-actions">
-        <select id="voice-select" class="voice-select" aria-label="选择语音">
-          <option value="">选择语音</option>
-        </select>
-        <button id="voice-toggle" class="voice-toggle active" type="button" aria-label="语音开关">
-          <span id="voice-toggle-icon">🔊</span>
-          <span id="voice-toggle-text">语音开</span>
-        </button>
-        <button id="install-btn" class="install-btn" type="button" hidden>安装</button>
+        <label class="voice-label" for="voice-select">朗读声音</label>
+        <select id="voice-select" class="voice-select" aria-label="选择语音"><option value="">系统语音</option></select>
+        <button id="voice-toggle" class="icon-control active" type="button" aria-label="关闭语音"><span id="voice-toggle-icon">◖</span><span id="voice-toggle-text">语音开</span></button>
+        <button id="install-btn" class="icon-control" type="button" hidden>安装到设备</button>
       </div>
     </header>
 
-    <main class="page">
-      <section id="intro-card" class="hero-card">
-        <div>
-          <p class="eyebrow">3-7岁幼小衔接</p>
-          <h1>每天30分钟，轻松准备入学</h1>
-          <p>按语文、拼音、数学、逻辑、英语、表达阅读的学科特点设计任务，不再套用统一层级。</p>
+    <main id="home" class="page">
+      <section id="intro-card" class="welcome glass">
+        <div class="welcome-copy">
+          <p class="eyebrow">今天的学习，从好奇开始</p>
+          <h1>你好，小小探索家。</h1>
+          <p>语文读一读，数学想一想，科学动手找答案。每答对一题，点亮一颗星星。</p>
+          <button id="intro-dismiss" class="primary-btn" type="button">开始今天的学习</button>
         </div>
-        <div class="hero-mini">
-          <span>听一听</span>
-          <span>选一选</span>
-          <span>说一说</span>
-        </div>
-        <button id="intro-dismiss" class="intro-dismiss" type="button">开始学习</button>
+        <div class="welcome-art" aria-hidden="true"><span class="sun-disc">✳</span><span class="book-shape">书</span><span class="orbit orbit-a"></span><span class="orbit orbit-b"></span></div>
+        <div class="welcome-daily"><strong id="daily-progress">0 / 10</strong><span>今日答对</span><div class="daily-track"><i id="daily-bar"></i></div></div>
       </section>
 
-      <section class="workspace">
-        <aside class="module-panel">
-          <h2>学习板块</h2>
-          <nav id="module-list" class="module-list" aria-label="学习板块"></nav>
-
-          <button id="achievement-toggle" class="achievement-widget" type="button" aria-label="打开家长视图">
-            <span class="ring" id="task-ring">
-              <span id="ring-percent">0%</span>
-            </span>
-            <strong>今日任务</strong>
-            <em id="ring-stars">⭐ 0 颗星</em>
+      <div class="workspace">
+        <aside class="module-panel glass">
+          <div class="section-heading"><div><p class="eyebrow">按学科探索</p><h2>学习岛</h2></div><span class="grade-pill">一年级</span></div>
+          <nav id="module-list" class="module-list" aria-label="学习科目"></nav>
+          <button id="achievement-toggle" class="points-widget" type="button" aria-label="打开家长奖励中心">
+            <span class="points-orb">✦</span><span class="points-copy"><strong><b id="sidebar-points">0</b> 积分</strong><small>每答对一题 +1</small></span><span class="points-open">奖励中心</span>
           </button>
         </aside>
 
-        <section id="learn-view" class="learn-view">
-          <div class="module-summary">
-            <div>
-              <p id="module-kicker" class="eyebrow">语文启蒙</p>
-              <h2 id="module-title">语文启蒙</h2>
-              <p id="module-desc">通过图片、声音和互动卡片理解汉字和词语。</p>
+        <section class="learning-column">
+          <section class="learn-view glass">
+            <div class="module-summary">
+              <div><p id="module-kicker" class="eyebrow">读懂 · 说清 · 写好</p><h2 id="module-title">语文</h2><p id="module-desc"></p></div>
+              <button id="speak-module-btn" class="soft-btn" type="button">听听科目介绍</button>
             </div>
-            <button id="speak-module-btn" class="soft-btn" type="button">朗读介绍</button>
-          </div>
+            <div id="topic-chips" class="topic-chips" aria-label="本学科内容"></div>
+            <article id="question-card" class="question-card">
+              <div class="question-top"><span id="question-count" class="question-count">1 / 10</span><span id="question-topic" class="question-topic"></span><button id="speak-question-btn" class="speak-btn" type="button" aria-label="朗读题目">♫</button></div>
+              <div class="question-visual"><span id="visual-emoji">🌱</span><strong id="visual-text">准备开始</strong></div>
+              <h3 id="question-title">题目</h3><p id="question-prompt">请选择正确答案。</p>
+              <div id="option-list" class="option-list"></div><p id="feedback" class="feedback" aria-live="polite"></p>
+              <div class="question-actions"><button id="prev-question-btn" class="text-btn" type="button">上一题</button><button id="next-question-btn" class="next-btn" type="button">下一题 <span aria-hidden="true">›</span></button></div>
+            </article>
+          </section>
 
-          <div id="topic-chips" class="topic-chips"></div>
-
-          <article id="question-card" class="question-card">
-            <div class="question-top">
-              <span id="question-count" class="question-count">1 / 1</span>
-              <button id="speak-question-btn" class="speak-btn" type="button" aria-label="朗读题目">🔊</button>
-            </div>
-
-            <div class="question-visual">
-              <span id="visual-emoji">🌟</span>
-              <strong id="visual-text">准备开始</strong>
-            </div>
-
-            <h3 id="question-title">题目</h3>
-            <p id="question-prompt">请选择正确答案。</p>
-
-            <div id="option-list" class="option-list"></div>
-            <p id="feedback" class="feedback" aria-live="polite"></p>
-
-            <div class="question-actions">
-              <button id="prev-question-btn" class="ghost-btn" type="button">上一题</button>
-              <button id="next-question-btn" class="ghost-btn" type="button">下一题</button>
-            </div>
-          </article>
+          <section class="precision-card glass" aria-labelledby="precision-title">
+            <div class="precision-mark" aria-hidden="true">✦</div>
+            <div class="precision-copy"><p class="eyebrow">根据练习记录推荐</p><h2 id="precision-title">AI 精准学</h2><p id="precision-summary">答几道题后，这里会根据需要再练的内容，为你挑选下一步练习。</p><div id="precision-tags" class="precision-tags"></div></div>
+            <button id="ai-practice-btn" class="precision-btn" type="button">开始针对练习</button>
+          </section>
         </section>
-
-      </section>
-
-      <section id="parent-modal" class="parent-modal" hidden>
-        <div class="parent-backdrop" id="parent-backdrop"></div>
-        <aside id="parent-view" class="parent-view parent-card-modal" role="dialog" aria-modal="true" aria-label="家长视图">
-          <div class="parent-head">
-            <div>
-              <p class="eyebrow">家长视图</p>
-              <h2>星星奖励中心</h2>
-            </div>
-            <button id="parent-close" class="close-btn" type="button" aria-label="关闭家长视图">×</button>
-          </div>
-
-          <div class="parent-stats">
-            <div><strong id="progress-stars">0</strong><span>可用星星</span></div>
-            <div><strong id="progress-correct">0</strong><span>正确</span></div>
-            <div><strong id="progress-wrong">0</strong><span>需再练</span></div>
-            <div><strong id="progress-time">00:00</strong><span>时长</span></div>
-          </div>
-
-          <div class="parent-note">
-            <h3>当前表现</h3>
-            <p id="parent-summary">还没有答题记录，先从孩子感兴趣的板块开始。</p>
-          </div>
-
-          <div class="exchange-panel">
-            <h3>星星兑换</h3>
-            <div class="exchange-list">
-              <button class="exchange-item" type="button" data-reward="周末游戏">
-                <strong>周末游戏</strong><span>输入星星数兑换</span>
-              </button>
-              <button class="exchange-item" type="button" data-reward="可乐饮品">
-                <strong>可乐饮品</strong><span>输入星星数兑换</span>
-              </button>
-              <button class="exchange-item" type="button" data-reward="盲盒玩具">
-                <strong>盲盒玩具</strong><span>输入星星数兑换</span>
-              </button>
-            </div>
-            <div class="custom-exchange">
-              <input id="custom-reward" type="text" maxlength="24" placeholder="自定义兑换项目，例如：一次讲故事" />
-              <input id="custom-cost" type="number" min="1" step="1" placeholder="星星数" />
-              <button id="custom-exchange-btn" class="soft-btn" type="button">兑换</button>
-            </div>
-            <p id="exchange-message" class="exchange-message">答对题目可以获得星星，攒够后在这里兑换。</p>
-          </div>
-
-          <div class="parent-note">
-            <h3>错题库</h3>
-            <ul id="wrong-bank" class="wrong-bank">
-              <li>暂无错题记录</li>
-            </ul>
-          </div>
-
-          <div class="parent-note">
-            <h3>兑换日志</h3>
-            <ul id="exchange-log" class="exchange-log">
-              <li>暂无兑换记录</li>
-            </ul>
-          </div>
-
-          <div class="parent-note">
-            <h3>陪伴建议</h3>
-            <p>每次学习控制在30分钟内。答错时先听语音提示，再让孩子重新观察图片和选项，不急着替孩子说出答案。</p>
-          </div>
-        </aside>
-      </section>
+      </div>
     </main>
-  </div>
 
+    <section id="parent-modal" class="parent-modal" hidden>
+      <div class="parent-backdrop" id="parent-backdrop"></div>
+      <aside id="parent-view" class="parent-view glass parent-card-modal" role="dialog" aria-modal="true" aria-labelledby="parent-title">
+        <div class="parent-head"><div><p class="eyebrow">陪伴与奖励</p><h2 id="parent-title">家长中心</h2><p class="parent-subtitle">看看今天学到哪里，再一起选个小奖励。</p></div><button id="parent-close" class="close-btn" type="button" aria-label="关闭家长中心">×</button></div>
+        <div class="parent-stats"><div><strong id="progress-stars">0</strong><span>可用积分</span></div><div><strong id="progress-correct">0</strong><span>答对题数</span></div><div><strong id="progress-wrong">0</strong><span>再练次数</span></div><div><strong id="progress-time">00:00</strong><span>学习时长</span></div></div>
+        <div class="parent-note"><h3>学习小结</h3><p id="parent-summary">开始练习后，这里会显示学习进度。</p></div>
+        <div class="exchange-panel"><div class="exchange-title"><div><p class="eyebrow">把努力变成期待</p><h3>积分兑换</h3></div><span class="exchange-balance">✦ <b id="exchange-balance">0</b></span></div><p class="exchange-help">答对一道题得 1 分。奖励由家长确认并准备。</p><div id="exchange-list" class="exchange-list"></div><p id="exchange-message" class="exchange-message" aria-live="polite">选一个想要的奖励吧。</p>
+          <div class="custom-exchange"><input id="custom-reward" type="text" maxlength="24" placeholder="自定义奖励，比如一起读绘本" aria-label="自定义奖励名称"/><input id="custom-cost" type="number" min="1" step="1" placeholder="积分" aria-label="兑换所需积分"/><button id="custom-exchange-btn" class="soft-btn" type="button">兑换</button></div>
+        </div>
+        <div class="parent-grid"><div class="parent-note"><h3>需要再练</h3><ul id="wrong-bank" class="wrong-bank"><li>还没有错题，继续探索吧。</li></ul></div><div class="parent-note"><h3>兑换记录</h3><ul id="exchange-log" class="exchange-log"><li>还没有兑换记录。</li></ul></div></div>
+        <p class="parent-footnote">课程练习用于巩固与启发，不替代校内教材。请结合老师的教学进度安排。</p>
+      </aside>
+    </section>
+  </div>
   <script src="./app.js"></script>
 </body>
 </html>

@@ -14,13 +14,16 @@ var autoNextTimer = null;
 var studyTimer = null;
 var deferredInstallPrompt = null;
 
-var STORAGE_KEY = 'qimeng_planet_subject_progress_v1';
+var STORAGE_KEY = 'star_sprout_grade1_progress_v1';
+var LEGACY_STORAGE_KEY = 'qimeng_planet_subject_progress_v1';
 var INTRO_SEEN_KEY = 'qimeng_planet_intro_seen_v1';
 var progress = {
   stars: 0,
   correct: 0,
   wrong: 0,
   studyTime: 0,
+  dailyDate: '',
+  dailyCorrect: 0,
   answered: {},
   exchangeLog: [],
   wrongBank: []
@@ -28,11 +31,8 @@ var progress = {
 
 var moduleIconMap = {
   chinese: './assets/icon-chinese.jpg',
-  pinyin: './assets/icon-pinyin.jpg',
   math: './assets/icon-math.jpg',
-  logic: './assets/icon-logic.jpg',
-  english: './assets/icon-english.jpg',
-  reading: './assets/icon-science.jpg'
+  science: './assets/icon-science.jpg'
 };
 
 var el = {};
@@ -49,6 +49,7 @@ function bindElements() {
   el.moduleTitle = $('module-title');
   el.moduleDesc = $('module-desc');
   el.topicChips = $('topic-chips');
+  el.questionTopic = $('question-topic');
   el.questionCard = $('question-card');
   el.questionCount = $('question-count');
   el.visualEmoji = $('visual-emoji');
@@ -66,9 +67,6 @@ function bindElements() {
   el.voiceToggleIcon = $('voice-toggle-icon');
   el.voiceToggleText = $('voice-toggle-text');
   el.achievementToggle = $('achievement-toggle');
-  el.taskRing = $('task-ring');
-  el.ringPercent = $('ring-percent');
-  el.ringStars = $('ring-stars');
   el.parentModal = $('parent-modal');
   el.parentBackdrop = $('parent-backdrop');
   el.parentClose = $('parent-close');
@@ -80,6 +78,14 @@ function bindElements() {
   el.progressTime = $('progress-time');
   el.parentSummary = $('parent-summary');
   el.exchangeMessage = $('exchange-message');
+  el.exchangeList = $('exchange-list');
+  el.exchangeBalance = $('exchange-balance');
+  el.sidebarPoints = $('sidebar-points');
+  el.dailyProgress = $('daily-progress');
+  el.dailyBar = $('daily-bar');
+  el.precisionSummary = $('precision-summary');
+  el.precisionTags = $('precision-tags');
+  el.aiPracticeBtn = $('ai-practice-btn');
   el.exchangeLog = $('exchange-log');
   el.customReward = $('custom-reward');
   el.customCost = $('custom-cost');
@@ -90,15 +96,23 @@ function bindElements() {
 function readProgress() {
   try {
     var raw = localStorage.getItem(STORAGE_KEY);
+    var migrated = false;
+    if (!raw) {
+      raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      migrated = !!raw;
+    }
     if (!raw) return;
     var saved = JSON.parse(raw);
-    progress.stars = saved.stars || 0;
-    progress.correct = saved.correct || 0;
-    progress.wrong = saved.wrong || 0;
-    progress.studyTime = saved.studyTime || 0;
-    progress.answered = saved.answered || {};
+    progress.stars = Number(saved.stars) || 0;
+    progress.correct = Number(saved.correct) || 0;
+    progress.wrong = Number(saved.wrong) || 0;
+    progress.studyTime = Number(saved.studyTime) || 0;
+    progress.dailyDate = migrated ? '' : (saved.dailyDate || '');
+    progress.dailyCorrect = migrated ? 0 : (Number(saved.dailyCorrect) || 0);
+    progress.answered = migrated ? {} : (saved.answered || {});
     progress.exchangeLog = Array.isArray(saved.exchangeLog) ? saved.exchangeLog : [];
-    progress.wrongBank = Array.isArray(saved.wrongBank) ? saved.wrongBank : [];
+    progress.wrongBank = migrated ? [] : (Array.isArray(saved.wrongBank) ? saved.wrongBank : []);
+    if (migrated) saveProgress();
   } catch (error) {
     console.warn('读取进度失败：', error);
   }
@@ -117,31 +131,25 @@ function updateParentStats() {
   if (el.progressCorrect) el.progressCorrect.textContent = progress.correct;
   if (el.progressWrong) el.progressWrong.textContent = progress.wrong;
   if (el.progressTime) el.progressTime.textContent = formatTime(progress.studyTime);
+  if (el.sidebarPoints) el.sidebarPoints.textContent = progress.stars;
+  if (el.exchangeBalance) el.exchangeBalance.textContent = progress.stars;
   updateAchievementRing();
   renderExchangeLog();
   renderWrongBank();
+  updatePrecisionPlan();
   if (el.parentSummary) {
     if (progress.correct + progress.wrong === 0) {
-      el.parentSummary.textContent = '还没有答题记录，先从孩子感兴趣的板块开始。';
+      el.parentSummary.textContent = '还没有答题记录。可以从孩子感兴趣的科目开始，答对一题就获得 1 积分。';
     } else {
-      el.parentSummary.textContent = '已完成 ' + (progress.correct + progress.wrong) + ' 次答题，答对 ' + progress.correct + ' 次。';
+      el.parentSummary.textContent = '累计答对 ' + progress.correct + ' 题，获得 ' + progress.stars + ' 积分；错题会整理成下一轮练习建议。';
     }
   }
 }
 
 function updateAchievementRing() {
-  var total = getTotalQuestionCount();
-  var finished = Object.keys(progress.answered || {}).length;
-  var percent = total > 0 ? Math.min(100, Math.round((finished / total) * 100)) : 0;
-  if (el.taskRing) el.taskRing.style.setProperty('--progress', Math.round(percent * 3.6) + 'deg');
-  if (el.ringPercent) el.ringPercent.textContent = percent + '%';
-  if (el.ringStars) el.ringStars.textContent = '⭐ ' + progress.stars + ' 颗星';
-}
-
-function getTotalQuestionCount() {
-  return getModules().reduce(function(total, module) {
-    return total + getQuestions(module).length;
-  }, 0);
+  var todayCount = progress.dailyCorrect || 0;
+  if (el.dailyProgress) el.dailyProgress.textContent = todayCount + ' / ' + (appData && appData.dailyTarget || 10);
+  if (el.dailyBar) el.dailyBar.style.width = Math.min(100, todayCount / (appData && appData.dailyTarget || 10) * 100) + '%';
 }
 
 function renderExchangeLog() {
@@ -155,8 +163,38 @@ function renderExchangeLog() {
   }
   progress.exchangeLog.slice().reverse().forEach(function(item) {
     var li = document.createElement('li');
-    li.textContent = item.time + ' 兑换「' + item.reward + '」，消耗 ' + item.cost + ' 颗星';
+    li.textContent = item.time + ' 兑换「' + item.reward + '」，消耗 ' + item.cost + ' 积分';
     el.exchangeLog.appendChild(li);
+  });
+}
+
+function renderRewards() {
+  if (!el.exchangeList) return;
+  el.exchangeList.innerHTML = '';
+  var rewards = appData && Array.isArray(appData.rewards) ? appData.rewards : [];
+  rewards.forEach(function(reward) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'exchange-item';
+    button.setAttribute('data-reward', reward.name);
+    button.setAttribute('data-cost', String(reward.cost));
+    var art = document.createElement('span');
+    art.className = 'reward-art reward-' + (reward.kind || 'gift');
+    art.setAttribute('aria-hidden', 'true');
+    art.textContent = reward.icon || '🎁';
+    var name = document.createElement('strong');
+    name.textContent = reward.name;
+    var cost = document.createElement('span');
+    cost.className = 'reward-cost';
+    cost.textContent = reward.cost + ' 积分';
+    var note = document.createElement('small');
+    note.textContent = reward.note || '由家长确认';
+    button.appendChild(art);
+    button.appendChild(name);
+    button.appendChild(cost);
+    button.appendChild(note);
+    button.addEventListener('click', function() { redeemReward(button); });
+    el.exchangeList.appendChild(button);
   });
 }
 
@@ -171,10 +209,81 @@ function renderWrongBank() {
   }
   progress.wrongBank.slice().reverse().slice(0, 12).forEach(function(item) {
     var li = document.createElement('li');
-    li.innerHTML = '<strong>' + escapeHtml(item.moduleName || '学习板块') + '：' + escapeHtml(item.title || item.prompt || '错题') + '</strong>' +
-      '<span>答错选项：' + escapeHtml(item.selected || '未记录') + '；正确答案：' + escapeHtml(item.answer || '未记录') + '</span>';
+    li.innerHTML = '<strong>' + escapeHtml(item.moduleName || '学习') + ' · ' + escapeHtml(item.topic || '重点回看') + '：' + escapeHtml(item.title || item.prompt || '练习') + '</strong>' +
+      '<span>再看一遍提示，慢慢想一想</span>';
     el.wrongBank.appendChild(li);
   });
+}
+
+function updatePrecisionPlan() {
+  if (!el.precisionSummary || !el.precisionTags) return;
+  el.precisionTags.innerHTML = '';
+  var bank = Array.isArray(progress.wrongBank) ? progress.wrongBank : [];
+  if (!bank.length) {
+    el.precisionSummary.textContent = '目前还没有需要再练的题。先完成几道练习，系统会按学科和知识点整理建议。';
+    var mastered = document.createElement('span');
+    mastered.className = 'precision-tag';
+    mastered.textContent = '错题清零';
+    el.precisionTags.appendChild(mastered);
+    if (el.aiPracticeBtn) el.aiPracticeBtn.textContent = '继续自由练习';
+    return;
+  }
+  var counts = {};
+  bank.forEach(function(item) {
+    var key = (item.moduleId || '') + '|' + (item.topic || item.moduleName || '基础练习');
+    counts[key] = (counts[key] || 0) + 1;
+  });
+  var target = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; })[0];
+  var parts = target.split('|');
+  var targetModule = getModules().find(function(module) { return module.id === parts[0]; });
+  var topic = parts[1];
+  el.precisionSummary.textContent = '根据错题记录，建议先巩固「' + (targetModule ? targetModule.name : '学习') + ' · ' + topic + '」。从相同知识点挑一题重新练习。';
+  [targetModule ? targetModule.name : '重点回看', topic, counts[target] + ' 道待巩固'].forEach(function(label) {
+    var tag = document.createElement('span');
+    tag.className = 'precision-tag';
+    tag.textContent = label;
+    el.precisionTags.appendChild(tag);
+  });
+  if (el.aiPracticeBtn) el.aiPracticeBtn.textContent = '开始巩固 ' + topic;
+}
+
+function startPrecisionPractice() {
+  var modules = getModules();
+  var bank = Array.isArray(progress.wrongBank) ? progress.wrongBank : [];
+  if (bank.length) {
+    var counts = {};
+    bank.forEach(function(item) {
+      var key = item.moduleId + '|' + (item.topic || '基础练习');
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    var target = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; })[0].split('|');
+    var moduleIndex = modules.findIndex(function(module) { return module.id === target[0]; });
+    if (moduleIndex >= 0) {
+      currentModuleIndex = moduleIndex;
+      var questions = getQuestions(modules[moduleIndex]);
+      var index = questions.findIndex(function(question) { return question.topic === target[1]; });
+      currentQuestionIndex = index >= 0 ? index : 0;
+      renderApp();
+      speak('我们来练一练' + target[1] + '。先看题目，再慢慢想。', 'zh-CN');
+      return;
+    }
+  }
+  for (var m = 0; m < modules.length; m += 1) {
+    var qs = getQuestions(modules[m]);
+    for (var q = 0; q < qs.length; q += 1) {
+      currentModuleIndex = m;
+      currentQuestionIndex = q;
+      if (!progress.answered[answerKey()]) {
+        renderApp();
+        speak('来做一道新的' + modules[m].name + '练习吧。', 'zh-CN');
+        return;
+      }
+    }
+  }
+  currentModuleIndex = 0;
+  currentQuestionIndex = 0;
+  renderApp();
+  speak('所有题目都答对啦，可以继续复习。', 'zh-CN');
 }
 
 function escapeHtml(text) {
@@ -348,7 +457,7 @@ function renderModules() {
 function renderModuleSummary() {
   var module = getCurrentModule();
   if (!module) return;
-  if (el.moduleKicker) el.moduleKicker.textContent = module.name;
+  if (el.moduleKicker) el.moduleKicker.textContent = module.kicker || module.name;
   if (el.moduleTitle) el.moduleTitle.textContent = module.name;
   if (el.moduleDesc) el.moduleDesc.textContent = module.description || '';
   if (!el.topicChips) return;
@@ -377,25 +486,33 @@ function renderQuestion() {
   if (el.visualText) el.visualText.textContent = question.visualText || question.topic || '';
   if (el.questionTitle) el.questionTitle.textContent = question.title || '';
   if (el.questionPrompt) el.questionPrompt.textContent = question.prompt || '';
+  if (el.questionTopic) el.questionTopic.textContent = question.topic || '';
   if (el.feedback) {
     el.feedback.textContent = '';
     el.feedback.className = 'feedback';
   }
 
   renderOptions(question);
+  if (progress.answered[answerKey()]) showFeedback(true, '这题已经答对啦，积分已记下。');
 }
 
 function renderOptions(question) {
   if (!el.optionList) return;
   el.optionList.innerHTML = '';
+  var alreadyCorrect = !!progress.answered[answerKey()];
   (question.options || []).forEach(function(option) {
     var button = document.createElement('button');
     button.type = 'button';
     button.className = 'option-btn';
     button.textContent = option;
-    button.addEventListener('click', function() {
-      chooseAnswer(button, option, question);
-    });
+    if (alreadyCorrect) {
+      button.disabled = true;
+      if (option === question.answer) button.classList.add('correct');
+    } else {
+      button.addEventListener('click', function() {
+        chooseAnswer(button, option, question);
+      });
+    }
     el.optionList.appendChild(button);
   });
 }
@@ -449,9 +566,11 @@ function markCorrect() {
   var key = answerKey();
   if (!progress.answered[key]) {
     progress.answered[key] = true;
+    progress.correct += 1;
+    progress.stars += 1;
+    progress.dailyCorrect = (progress.dailyCorrect || 0) + 1;
   }
-  progress.correct += 1;
-  progress.stars += 1;
+  progress.wrongBank = (progress.wrongBank || []).filter(function(item) { return item.key !== key; });
   saveProgress();
   updateParentStats();
 }
@@ -463,6 +582,7 @@ function addWrongQuestion(question, selected) {
     key: key,
     moduleId: module ? module.id : '',
     moduleName: module ? module.name : '',
+    topic: question.topic || '基础练习',
     title: question.title || '',
     prompt: question.prompt || '',
     selected: selected,
@@ -524,6 +644,7 @@ function renderApp() {
   renderModules();
   renderModuleSummary();
   renderQuestion();
+  renderRewards();
   updateParentStats();
 }
 
@@ -587,6 +708,10 @@ function bindEvents() {
   if (el.achievementToggle) el.achievementToggle.addEventListener('click', openParentModal);
   if (el.parentClose) el.parentClose.addEventListener('click', closeParentModal);
   if (el.parentBackdrop) el.parentBackdrop.addEventListener('click', closeParentModal);
+  if (el.aiPracticeBtn) el.aiPracticeBtn.addEventListener('click', startPrecisionPractice);
+  document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') closeParentModal();
+  });
 
   Array.prototype.slice.call(document.querySelectorAll('.exchange-item')).forEach(function(button) {
     button.addEventListener('click', function() {
@@ -622,7 +747,7 @@ function closeParentModal() {
 }
 
 function redeemReward(button) {
-  var reward = button.getAttribute('data-reward') || '星星奖励';
+  var reward = button.getAttribute('data-reward') || '积分奖励';
   var cost = getRewardCost(button, reward);
   if (!cost) return;
   completeRewardExchange(reward, cost);
@@ -640,25 +765,27 @@ function redeemCustomReward() {
   }
   if (!Number.isInteger(cost) || cost <= 0) {
     if (el.exchangeMessage) {
-      el.exchangeMessage.textContent = '请输入大于 0 的星星数。';
+      el.exchangeMessage.textContent = '请输入大于 0 的积分数。';
       el.exchangeMessage.className = 'exchange-message warn';
     }
     return;
   }
-  completeRewardExchange(reward, cost);
-  if (el.customReward) el.customReward.value = '';
-  if (el.customCost) el.customCost.value = '';
+  var exchanged = completeRewardExchange(reward, cost);
+  if (exchanged) {
+    if (el.customReward) el.customReward.value = '';
+    if (el.customCost) el.customCost.value = '';
+  }
 }
 
 function getRewardCost(button, reward) {
   var presetCost = Number(button.getAttribute('data-cost') || 0);
   if (Number.isInteger(presetCost) && presetCost > 0) return presetCost;
-  var input = window.prompt('请输入兑换「' + reward + '」要消耗的星星数：', '1');
+  var input = window.prompt('请输入兑换「' + reward + '」要消耗的积分：', '1');
   if (input === null) return 0;
   var cost = Number(input);
   if (!Number.isInteger(cost) || cost <= 0) {
     if (el.exchangeMessage) {
-      el.exchangeMessage.textContent = '请输入大于 0 的整数星星数。';
+      el.exchangeMessage.textContent = '请输入大于 0 的整数积分。';
       el.exchangeMessage.className = 'exchange-message warn';
     }
     return 0;
@@ -669,11 +796,11 @@ function getRewardCost(button, reward) {
 function completeRewardExchange(reward, cost) {
   if (progress.stars < cost) {
     if (el.exchangeMessage) {
-      el.exchangeMessage.textContent = '星星还不够，继续学习再来兑换吧。';
+      el.exchangeMessage.textContent = '积分还不够，继续学习再来兑换吧。';
       el.exchangeMessage.className = 'exchange-message warn';
     }
-    speak('星星还不够，继续学习再来兑换吧。', 'zh-CN');
-    return;
+    speak('积分还不够，继续学习再来兑换吧。', 'zh-CN');
+    return false;
   }
 
   progress.stars -= cost;
@@ -689,6 +816,7 @@ function completeRewardExchange(reward, cost) {
     el.exchangeMessage.className = 'exchange-message success';
   }
   speak('兑换成功，' + reward + '。', 'zh-CN');
+  return true;
 }
 
 function formatDateTime(date) {
@@ -727,6 +855,13 @@ function initPWA() {
 function init() {
   bindElements();
   readProgress();
+  var now = new Date();
+  var todayKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  if (progress.dailyDate !== todayKey) {
+    progress.dailyDate = todayKey;
+    progress.dailyCorrect = 0;
+    saveProgress();
+  }
   updateParentStats();
   bindEvents();
   initSpeech();
