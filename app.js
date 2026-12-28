@@ -13,9 +13,11 @@ var voiceEnabled = true;
 var autoNextTimer = null;
 var studyTimer = null;
 var deferredInstallPrompt = null;
+var practiceSession = null;
+var lastAdaptiveNote = '';
 
-var STORAGE_KEY = 'star_sprout_grade1_progress_v1';
-var LEGACY_STORAGE_KEY = 'qimeng_planet_subject_progress_v1';
+var STORAGE_KEY = 'star_sprout_grade1_progress_v2';
+var LEGACY_STORAGE_KEYS = ['star_sprout_grade1_progress_v1', 'qimeng_planet_subject_progress_v1'];
 var INTRO_SEEN_KEY = 'qimeng_planet_intro_seen_v1';
 var progress = {
   stars: 0,
@@ -25,14 +27,17 @@ var progress = {
   dailyDate: '',
   dailyCorrect: 0,
   answered: {},
+  usedQuestionIds: {},
+  masteryByModule: {},
+  rewardImages: {},
   exchangeLog: [],
   wrongBank: []
 };
 
 var moduleIconMap = {
-  chinese: './assets/icon-chinese.jpg',
-  math: './assets/icon-math.jpg',
-  science: './assets/icon-science.jpg'
+  chinese: './assets/subjects/chinese.svg',
+  math: './assets/subjects/math.svg',
+  science: './assets/subjects/science.svg'
 };
 
 var el = {};
@@ -85,6 +90,9 @@ function bindElements() {
   el.dailyBar = $('daily-bar');
   el.precisionSummary = $('precision-summary');
   el.precisionTags = $('precision-tags');
+  el.precisionLevel = $('precision-level');
+  el.precisionStatus = $('precision-status');
+  el.bankUpdateLine = $('bank-update-line');
   el.aiPracticeBtn = $('ai-practice-btn');
   el.exchangeLog = $('exchange-log');
   el.customReward = $('custom-reward');
@@ -98,8 +106,10 @@ function readProgress() {
     var raw = localStorage.getItem(STORAGE_KEY);
     var migrated = false;
     if (!raw) {
-      raw = localStorage.getItem(LEGACY_STORAGE_KEY);
-      migrated = !!raw;
+      for (var i = 0; i < LEGACY_STORAGE_KEYS.length; i += 1) {
+        raw = localStorage.getItem(LEGACY_STORAGE_KEYS[i]);
+        if (raw) { migrated = true; break; }
+      }
     }
     if (!raw) return;
     var saved = JSON.parse(raw);
@@ -110,6 +120,9 @@ function readProgress() {
     progress.dailyDate = migrated ? '' : (saved.dailyDate || '');
     progress.dailyCorrect = migrated ? 0 : (Number(saved.dailyCorrect) || 0);
     progress.answered = migrated ? {} : (saved.answered || {});
+    progress.usedQuestionIds = migrated ? {} : (saved.usedQuestionIds || {});
+    progress.masteryByModule = migrated ? {} : (saved.masteryByModule || {});
+    progress.rewardImages = migrated ? {} : (saved.rewardImages || {});
     progress.exchangeLog = Array.isArray(saved.exchangeLog) ? saved.exchangeLog : [];
     progress.wrongBank = migrated ? [] : (Array.isArray(saved.wrongBank) ? saved.wrongBank : []);
     if (migrated) saveProgress();
@@ -173,15 +186,30 @@ function renderRewards() {
   el.exchangeList.innerHTML = '';
   var rewards = appData && Array.isArray(appData.rewards) ? appData.rewards : [];
   rewards.forEach(function(reward) {
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'exchange-item';
-    button.setAttribute('data-reward', reward.name);
-    button.setAttribute('data-cost', String(reward.cost));
-    var art = document.createElement('span');
-    art.className = 'reward-art reward-' + (reward.kind || 'gift');
-    art.setAttribute('aria-hidden', 'true');
-    art.textContent = reward.icon || '🎁';
+    var card = document.createElement('div');
+    card.className = 'exchange-item';
+    var photo = document.createElement('div');
+    photo.className = 'reward-photo';
+    var photoSource = (progress.rewardImages && progress.rewardImages[reward.id]) || reward.image;
+    if (photoSource) {
+      var image = document.createElement('img');
+      image.src = photoSource;
+      image.alt = reward.name + '商品照片';
+      image.loading = 'lazy';
+      image.onerror = function() {
+        photo.innerHTML = '';
+        var fallback = document.createElement('span');
+        fallback.className = 'reward-photo-placeholder';
+        fallback.textContent = '商品照片暂不可用';
+        photo.appendChild(fallback);
+      };
+      photo.appendChild(image);
+    } else {
+      var placeholder = document.createElement('span');
+      placeholder.className = 'reward-photo-placeholder';
+      placeholder.textContent = '等待添加实拍照片';
+      photo.appendChild(placeholder);
+    }
     var name = document.createElement('strong');
     name.textContent = reward.name;
     var cost = document.createElement('span');
@@ -189,13 +217,80 @@ function renderRewards() {
     cost.textContent = reward.cost + ' 积分';
     var note = document.createElement('small');
     note.textContent = reward.note || '由家长确认';
-    button.appendChild(art);
-    button.appendChild(name);
-    button.appendChild(cost);
-    button.appendChild(note);
-    button.addEventListener('click', function() { redeemReward(button); });
-    el.exchangeList.appendChild(button);
+    var actions = document.createElement('div');
+    actions.className = 'reward-actions';
+    var redeem = document.createElement('button');
+    redeem.type = 'button';
+    redeem.className = 'redeem-reward-btn';
+    redeem.setAttribute('data-reward', reward.name);
+    redeem.setAttribute('data-cost', String(reward.cost));
+    redeem.textContent = '兑换';
+    redeem.addEventListener('click', function() { redeemReward(redeem); });
+    var label = document.createElement('label');
+    label.className = 'reward-upload-label';
+    label.textContent = '添加实拍';
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.className = 'reward-file-input';
+    input.setAttribute('aria-label', '上传' + reward.name + '实拍照片');
+    input.addEventListener('change', function(event) { saveRewardPhoto(event.target.files && event.target.files[0], reward.id); });
+    label.appendChild(input);
+    actions.appendChild(redeem);
+    actions.appendChild(label);
+    card.appendChild(photo);
+    card.appendChild(name);
+    card.appendChild(cost);
+    card.appendChild(note);
+    card.appendChild(actions);
+    el.exchangeList.appendChild(card);
   });
+}
+
+function saveRewardPhoto(file, rewardId) {
+  if (!file) return;
+  if (!/^image\//i.test(file.type || '')) {
+    if (el.exchangeMessage) {
+      el.exchangeMessage.textContent = '请选择图片文件。';
+      el.exchangeMessage.className = 'exchange-message warn';
+    }
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function() {
+    var image = new Image();
+    image.onload = function() {
+      var maxSide = 900;
+      var scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      var context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      try {
+        progress.rewardImages[rewardId] = canvas.toDataURL('image/jpeg', 0.76);
+        saveProgress();
+        renderRewards();
+        if (el.exchangeMessage) {
+          el.exchangeMessage.textContent = '照片已保存在这台设备的浏览器中。';
+          el.exchangeMessage.className = 'exchange-message success';
+        }
+      } catch (error) {
+        if (el.exchangeMessage) {
+          el.exchangeMessage.textContent = '照片保存失败，可能是浏览器存储空间不足。';
+          el.exchangeMessage.className = 'exchange-message warn';
+        }
+      }
+    };
+    image.onerror = function() {
+      if (el.exchangeMessage) {
+        el.exchangeMessage.textContent = '这张图片无法读取，请换一张常见格式的照片。';
+        el.exchangeMessage.className = 'exchange-message warn';
+      }
+    };
+    image.src = reader.result;
+  };
+  reader.readAsDataURL(file);
 }
 
 function renderWrongBank() {
@@ -218,72 +313,91 @@ function renderWrongBank() {
 function updatePrecisionPlan() {
   if (!el.precisionSummary || !el.precisionTags) return;
   el.precisionTags.innerHTML = '';
-  var bank = Array.isArray(progress.wrongBank) ? progress.wrongBank : [];
-  if (!bank.length) {
-    el.precisionSummary.textContent = '目前还没有需要再练的题。先完成几道练习，系统会按学科和知识点整理建议。';
-    var mastered = document.createElement('span');
-    mastered.className = 'precision-tag';
-    mastered.textContent = '错题清零';
-    el.precisionTags.appendChild(mastered);
-    if (el.aiPracticeBtn) el.aiPracticeBtn.textContent = '继续自由练习';
-    return;
-  }
+  var module = getCurrentModule();
+  var level = module ? (Number(progress.masteryByModule[module.id]) || 1) : 1;
+  var levelNames = { 1: '基础诊断', 2: '巩固提升', 3: '综合挑战' };
+  if (el.precisionLevel) el.precisionLevel.textContent = levelNames[level];
+  if (el.aiPracticeBtn) el.aiPracticeBtn.textContent = '开始' + (module ? module.name : '本科学习') + ' · 5题';
+  if (el.precisionStatus) el.precisionStatus.textContent = lastAdaptiveNote || '每科先做5题；答对4—5题上调难度，答对0—2题先巩固，3题保持当前层级。';
+  if (!module) return;
+  var bank = (progress.wrongBank || []).filter(function(item) { return item.moduleId === module.id; });
   var counts = {};
-  bank.forEach(function(item) {
-    var key = (item.moduleId || '') + '|' + (item.topic || item.moduleName || '基础练习');
-    counts[key] = (counts[key] || 0) + 1;
-  });
-  var target = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; })[0];
-  var parts = target.split('|');
-  var targetModule = getModules().find(function(module) { return module.id === parts[0]; });
-  var topic = parts[1];
-  el.precisionSummary.textContent = '根据错题记录，建议先巩固「' + (targetModule ? targetModule.name : '学习') + ' · ' + topic + '」。从相同知识点挑一题重新练习。';
-  [targetModule ? targetModule.name : '重点回看', topic, counts[target] + ' 道待巩固'].forEach(function(label) {
+  bank.forEach(function(item) { counts[item.topic || '基础练习'] = (counts[item.topic || '基础练习'] || 0) + 1; });
+  var topics = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; });
+  el.precisionSummary.textContent = bank.length
+    ? module.name + '先做5题。最近需要再练的知识点是「' + topics[0] + '」，本轮会优先安排相关练习。'
+    : module.name + '先做5题诊断，系统按知识点与答题结果调整下一轮难度。';
+  [levelNames[level], topics[0] || '知识点覆盖', bank.length ? bank.length + ' 项待巩固' : '题库轮换中'].forEach(function(label) {
     var tag = document.createElement('span');
     tag.className = 'precision-tag';
     tag.textContent = label;
     el.precisionTags.appendChild(tag);
   });
-  if (el.aiPracticeBtn) el.aiPracticeBtn.textContent = '开始巩固 ' + topic;
+}
+
+function shuffleQuestions(items) {
+  var list = items.slice();
+  for (var i = list.length - 1; i > 0; i -= 1) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var swap = list[i]; list[i] = list[j]; list[j] = swap;
+  }
+  return list;
 }
 
 function startPrecisionPractice() {
-  var modules = getModules();
-  var bank = Array.isArray(progress.wrongBank) ? progress.wrongBank : [];
-  if (bank.length) {
-    var counts = {};
-    bank.forEach(function(item) {
-      var key = item.moduleId + '|' + (item.topic || '基础练习');
-      counts[key] = (counts[key] || 0) + 1;
-    });
-    var target = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; })[0].split('|');
-    var moduleIndex = modules.findIndex(function(module) { return module.id === target[0]; });
-    if (moduleIndex >= 0) {
-      currentModuleIndex = moduleIndex;
-      var questions = getQuestions(modules[moduleIndex]);
-      var index = questions.findIndex(function(question) { return question.topic === target[1]; });
-      currentQuestionIndex = index >= 0 ? index : 0;
-      renderApp();
-      speak('我们来练一练' + target[1] + '。先看题目，再慢慢想。', 'zh-CN');
-      return;
-    }
+  clearAutoNext();
+  var module = getCurrentModule();
+  if (!module) return;
+  var all = module.questions || [];
+  var level = Number(progress.masteryByModule[module.id]) || 1;
+  var used = Array.isArray(progress.usedQuestionIds[module.id]) ? progress.usedQuestionIds[module.id].slice() : [];
+  var fresh = all.filter(function(question) { return used.indexOf(question.id) === -1; });
+  if (fresh.length < 5) {
+    used = [];
+    fresh = all.slice();
+    lastAdaptiveNote = '本科学题库已轮换一轮，开始新一轮出题。';
   }
-  for (var m = 0; m < modules.length; m += 1) {
-    var qs = getQuestions(modules[m]);
-    for (var q = 0; q < qs.length; q += 1) {
-      currentModuleIndex = m;
-      currentQuestionIndex = q;
-      if (!progress.answered[answerKey()]) {
-        renderApp();
-        speak('来做一道新的' + modules[m].name + '练习吧。', 'zh-CN');
-        return;
-      }
-    }
+  var currentLevel = fresh.filter(function(question) { return Number(question.level) === level; });
+  var nearLevel = fresh.filter(function(question) { return Math.abs(Number(question.level) - level) === 1; });
+  var otherLevel = fresh.filter(function(question) { return Math.abs(Number(question.level) - level) > 1; });
+  var bank = (progress.wrongBank || []).filter(function(item) { return item.moduleId === module.id; });
+  var topicCounts = {};
+  bank.forEach(function(item) { topicCounts[item.topic || ''] = (topicCounts[item.topic || ''] || 0) + 1; });
+  var priorityTopics = Object.keys(topicCounts).sort(function(a, b) { return topicCounts[b] - topicCounts[a]; });
+  function prioritize(list) {
+    if (!priorityTopics.length) return shuffleQuestions(list);
+    var preferred = list.filter(function(question) { return priorityTopics.indexOf(question.topic) !== -1; });
+    var rest = list.filter(function(question) { return priorityTopics.indexOf(question.topic) === -1; });
+    return shuffleQuestions(preferred).concat(shuffleQuestions(rest));
   }
-  currentModuleIndex = 0;
+  var candidates = prioritize(currentLevel).concat(prioritize(nearLevel), prioritize(otherLevel));
+  var chosen = [];
+  var topicSeen = {};
+  candidates.forEach(function(question) {
+    if (chosen.length >= 5) return;
+    var topic = question.topic || '基础练习';
+    if (!topicSeen[topic]) {
+      topicSeen[topic] = true;
+      chosen.push(question);
+    }
+  });
+  candidates.forEach(function(question) {
+    if (chosen.length < 5 && chosen.indexOf(question) === -1) chosen.push(question);
+  });
+  if (chosen.length < 5) {
+    lastAdaptiveNote = '本学科题库需要补充更多题目；本轮先练完当前可用内容。';
+  }
+  if (!chosen.length) {
+    if (el.precisionStatus) el.precisionStatus.textContent = '题库暂时没有可用题目，请更新 data/content.json。';
+    return;
+  }
+  progress.usedQuestionIds[module.id] = used.concat(chosen.map(function(question) { return question.id; }));
+  practiceSession = { moduleId: module.id, level: level, questions: chosen, correct: 0, correctIds: {}, completed: false };
   currentQuestionIndex = 0;
+  saveProgress();
   renderApp();
-  speak('所有题目都答对啦，可以继续复习。', 'zh-CN');
+  if (el.precisionStatus) el.precisionStatus.textContent = '本轮 5 题 · ' + ({1:'基础诊断',2:'巩固提升',3:'综合挑战'}[level]) + '。答题后会更新建议。';
+  speak(module.name + '本轮五道题开始。慢慢读题，选好答案。', 'zh-CN');
 }
 
 function escapeHtml(text) {
@@ -405,7 +519,9 @@ function getCurrentModule() {
 }
 
 function getQuestions(module) {
-  return module && Array.isArray(module.questions) ? module.questions : [];
+  if (!module) return [];
+  if (practiceSession && practiceSession.moduleId === module.id) return practiceSession.questions;
+  return Array.isArray(module.questions) ? module.questions : [];
 }
 
 function getCurrentQuestion() {
@@ -445,6 +561,7 @@ function renderModules() {
     button.appendChild(text);
     button.addEventListener('click', function() {
       clearAutoNext();
+      practiceSession = null;
       currentModuleIndex = index;
       currentQuestionIndex = 0;
       renderApp();
@@ -493,13 +610,16 @@ function renderQuestion() {
   }
 
   renderOptions(question);
-  if (progress.answered[answerKey()]) showFeedback(true, '这题已经答对啦，积分已记下。');
+  var sessionCanReassess = practiceSession && !practiceSession.completed && module && practiceSession.moduleId === module.id;
+  if (progress.answered[answerKey()] && !sessionCanReassess) showFeedback(true, '这题已经答对啦，积分已记下。');
 }
 
 function renderOptions(question) {
   if (!el.optionList) return;
   el.optionList.innerHTML = '';
-  var alreadyCorrect = !!progress.answered[answerKey()];
+  var module = getCurrentModule();
+  var sessionCanReassess = practiceSession && !practiceSession.completed && module && practiceSession.moduleId === module.id;
+  var alreadyCorrect = !!progress.answered[answerKey()] && !sessionCanReassess;
   (question.options || []).forEach(function(option) {
     var button = document.createElement('button');
     button.type = 'button';
@@ -531,6 +651,10 @@ function chooseAnswer(button, option, question) {
     button.classList.add('correct');
     showFeedback(true, question.success || '答对了！3秒后进入下一题。');
     markCorrect();
+    if (practiceSession && practiceSession.moduleId === (getCurrentModule() && getCurrentModule().id) && !practiceSession.correctIds[question.id]) {
+      practiceSession.correctIds[question.id] = true;
+      practiceSession.correct += 1;
+    }
     speak((question.success || '答对了。') + ' 三秒后进入下一题。', question.lang || 'zh-CN');
     autoNextTimer = window.setTimeout(function() {
       nextQuestion();
@@ -559,7 +683,8 @@ function showFeedback(correct, text) {
 
 function answerKey() {
   var module = getCurrentModule();
-  return (module ? module.id : 'module') + '_' + currentQuestionIndex;
+  var question = getCurrentQuestion();
+  return (module ? module.id : 'module') + '_' + (question && question.id ? question.id : currentQuestionIndex);
 }
 
 function markCorrect() {
@@ -609,12 +734,45 @@ function clearAutoNext() {
   }
 }
 
+function finishAdaptiveSession() {
+  if (!practiceSession || practiceSession.completed) return;
+  var module = getCurrentModule();
+  var score = practiceSession.correct;
+  var oldLevel = practiceSession.level;
+  var nextLevel = oldLevel;
+  if (score >= 4 && oldLevel < 3) nextLevel += 1;
+  else if (score <= 2 && oldLevel > 1) nextLevel -= 1;
+  if (module) progress.masteryByModule[module.id] = nextLevel;
+  practiceSession.completed = true;
+  practiceSession.nextLevel = nextLevel;
+  var advice = score >= 4 ? '掌握得不错，下一轮提高难度。' : (score <= 2 ? '先回到更基础的题，慢慢巩固。' : '保持当前难度，再练一轮看看。');
+  lastAdaptiveNote = '本轮答对 ' + score + '/5 题。' + advice;
+  saveProgress();
+  renderModules();
+  updatePrecisionPlan();
+  showFeedback(true, lastAdaptiveNote + ' 点“下一题”开始新一轮。');
+  speak(lastAdaptiveNote, 'zh-CN');
+}
+
 function nextQuestion() {
   clearAutoNext();
-  var modules = getModules();
   var module = getCurrentModule();
   var questions = getQuestions(module);
   if (!questions.length) return;
+  if (practiceSession && module && practiceSession.moduleId === module.id) {
+    if (practiceSession.completed) {
+      startPrecisionPractice();
+      return;
+    }
+    if (currentQuestionIndex < questions.length - 1) {
+      currentQuestionIndex += 1;
+      renderQuestion();
+      return;
+    }
+    finishAdaptiveSession();
+    return;
+  }
+  var modules = getModules();
   if (currentQuestionIndex < questions.length - 1) {
     currentQuestionIndex += 1;
     renderQuestion();
@@ -653,6 +811,17 @@ async function loadContent() {
     var response = await fetch('./data/content.json', { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     appData = await response.json();
+    (appData.modules || []).forEach(function(module) {
+      (module.questions || []).forEach(function(question, index) {
+        if (!question.id) question.id = module.id + '-' + String(index + 1).padStart(3, '0');
+        question.level = Math.max(1, Math.min(3, Number(question.level) || 1));
+      });
+    });
+    if (el.bankUpdateLine) {
+      var info = appData.bankInfo || {};
+      el.bankUpdateLine.textContent = '题库版本 ' + (info.version || appData.version || '本地') + ' · 在线优先更新，离线使用缓存';
+      el.bankUpdateLine.title = info.contentPolicy || '题库内容由项目数据源提供';
+    }
     renderApp();
   } catch (error) {
     console.error('内容加载失败：', error);
@@ -711,12 +880,6 @@ function bindEvents() {
   if (el.aiPracticeBtn) el.aiPracticeBtn.addEventListener('click', startPrecisionPractice);
   document.addEventListener('keydown', function(event) {
     if (event.key === 'Escape') closeParentModal();
-  });
-
-  Array.prototype.slice.call(document.querySelectorAll('.exchange-item')).forEach(function(button) {
-    button.addEventListener('click', function() {
-      redeemReward(button);
-    });
   });
 
   if (el.customExchangeBtn) {

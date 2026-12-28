@@ -1,4 +1,4 @@
-const CACHE_NAME = "star-sprout-grade1-v4.0.0";
+const CACHE_NAME = "star-sprout-grade1-v5.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -8,12 +8,9 @@ const APP_SHELL = [
   "./assets/icon.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
-  "./assets/icon-chinese.jpg",
-  "./assets/icon-pinyin.jpg",
-  "./assets/icon-math.jpg",
-  "./assets/icon-logic.jpg",
-  "./assets/icon-english.jpg",
-  "./assets/icon-science.jpg",
+  "./assets/subject-chinese.svg",
+  "./assets/subject-math.svg",
+  "./assets/subject-science.svg",
   "./data/content.json"
 ];
 

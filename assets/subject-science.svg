@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="科学学习图标">
+  <defs><linearGradient id="glass" x1="20" y1="25" x2="143" y2="143"><stop stop-color="#eff4e7"/><stop offset="1" stop-color="#d5e4d8"/></linearGradient><linearGradient id="leaf" x1="50" y1="105" x2="112" y2="40"><stop stop-color="#5c876a"/><stop offset="1" stop-color="#9dbd88"/></linearGradient></defs>
+  <rect width="160" height="160" rx="42" fill="url(#glass)"/><circle cx="76" cy="74" r="39" fill="#f8f5e9" stroke="#799789" stroke-width="7"/>
+  <circle cx="76" cy="74" r="29" fill="#dce9e0"/><path d="M102 103l25 25" stroke="#547565" stroke-width="12" stroke-linecap="round"/>
+  <path d="M77 98c-20-12-23-32-8-51 16-20 42-18 53-18-1 34-12 60-45 69Z" fill="url(#leaf)" stroke="#547565" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M70 91c13-15 25-29 42-49" stroke="#e4efdc" stroke-width="4" stroke-linecap="round"/><path d="M85 72l-19-3M98 58l-17-2" stroke="#d4e5cd" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="38" cy="37" r="4" fill="#d9826c"/><circle cx="121" cy="41" r="4" fill="#d8ae63"/>
+</svg>
