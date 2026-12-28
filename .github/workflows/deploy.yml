@@ -1,8 +1,8 @@
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [main]
+  # Automatic production deployment is handled by static.yml.
+  # Keep this workflow manual to avoid competing Pages deployments.
   workflow_dispatch:
 
 permissions:

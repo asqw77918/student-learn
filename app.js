@@ -70,6 +70,9 @@ function bindElements() {
   el.nextQuestionBtn = $('next-question-btn');
   el.voiceSelect = $('voice-select');
   el.voicePreviewBtn = $('voice-preview-btn');
+  el.audioFile = $('question-audio-file');
+  el.removeAudio = $('remove-question-audio');
+  el.audioStatus = $('audio-status');
   el.voiceToggle = $('voice-toggle');
   el.voiceToggleIcon = $('voice-toggle-icon');
   el.voiceToggleText = $('voice-toggle-text');
@@ -79,6 +82,7 @@ function bindElements() {
   el.parentClose = $('parent-close');
   el.parentView = $('parent-view');
   el.installBtn = $('install-btn');
+  el.installHint = $('install-hint');
   el.progressStars = $('progress-stars');
   el.progressCorrect = $('progress-correct');
   el.progressWrong = $('progress-wrong');
@@ -428,9 +432,7 @@ function startStudyTimer() {
 
 function initSpeech() {
   if (!('speechSynthesis' in window)) {
-    voiceEnabled = false;
-    if (el.voiceToggle) el.voiceToggle.disabled = true;
-    if (el.voicePreviewBtn) el.voicePreviewBtn.disabled = true;
+    // Recorded audio remains usable even without speech synthesis.
     if (el.voiceSelect) {
       el.voiceSelect.disabled = true;
       el.voiceSelect.innerHTML = '<option value="">此设备不支持系统朗读</option>';
@@ -505,15 +507,93 @@ function pickVoice(lang) {
   return bestVoiceFor(target);
 }
 
+// Recordings stay in this browser's IndexedDB. Static audio URLs can also be
+// supplied as question.audio (relative to the site, e.g. ./assets/audio/id.mp3).
+var activeRecording = null;
+var playbackGeneration = 0;
+function stopRecording() {
+  playbackGeneration += 1;
+  if (activeRecording) {
+    activeRecording.pause();
+    if (activeRecording.dataset.objectUrl) URL.revokeObjectURL(activeRecording.dataset.objectUrl);
+    activeRecording = null;
+  }
+}
+function openAudioDB() {
+  return new Promise(function(resolve, reject) {
+    if (!('indexedDB' in window)) { reject(new Error('设备不支持录音存储')); return; }
+    var request = indexedDB.open('star-sprout-recordings', 1);
+    request.onupgradeneeded = function() { request.result.createObjectStore('recordings'); };
+    request.onsuccess = function() { resolve(request.result); };
+    request.onerror = function() { reject(request.error); };
+    request.onblocked = function() { reject(new Error('录音存储被占用')); };
+  });
+}
+async function audioStore(action, key, value) {
+  var db = await openAudioDB();
+  return new Promise(function(resolve, reject) {
+    var tx = db.transaction('recordings', action === 'get' ? 'readonly' : 'readwrite');
+    var store = tx.objectStore('recordings');
+    var req = action === 'get' ? store.get(key) : action === 'put' ? store.put(value, key) : store.delete(key);
+    tx.oncomplete = function() { db.close(); resolve(req.result); };
+    tx.onerror = tx.onabort = function() { db.close(); reject(tx.error || new Error('录音存储失败')); };
+  });
+}
+function audioMessage(text) { if (el.audioStatus) el.audioStatus.textContent = text; }
+function recordingKey(question) { return question && question.id ? question.id : ''; }
+async function playQuestion(question) {
+  if (!voiceEnabled || !question) return;
+  stopRecording();
+  var generation = playbackGeneration;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  var blob = null;
+  try { if (recordingKey(question)) blob = await audioStore('get', recordingKey(question)); } catch (_) { /* system fallback */ }
+  if (generation !== playbackGeneration) return;
+  var source = '';
+  var objectUrl = '';
+  if (blob) { objectUrl = URL.createObjectURL(blob); source = objectUrl; }
+  else if (question.audio) {
+    try {
+      var url = new URL(question.audio, document.baseURI);
+      var base = new URL('./', document.baseURI);
+      if (url.origin === base.origin && url.pathname.startsWith(base.pathname)) source = url.href;
+    } catch (_) { /* invalid path */ }
+  }
+  if (!source) { speak(question.tts || question.prompt, question.lang); return; }
+  var audio = new Audio(source);
+  activeRecording = audio;
+  audio.dataset.objectUrl = objectUrl;
+  audio.onended = function() { if (activeRecording === audio) stopRecording(); };
+  try { await audio.play(); } catch (_) {
+    if (generation === playbackGeneration) { stopRecording(); speak(question.tts || question.prompt, question.lang); }
+  }
+}
+async function saveQuestionAudio(file) {
+  var question = getCurrentQuestion();
+  var key = recordingKey(question);
+  if (!file || !key) return;
+  if (!file.type.startsWith('audio/') || file.size > 10 * 1024 * 1024) {
+    audioMessage('请选择不超过 10 MB 的音频文件。'); return;
+  }
+  try { await audioStore('put', key, file); audioMessage('当前题目的录音已保存。'); }
+  catch (_) { audioMessage('无法保存录音，请检查浏览器存储权限。'); }
+}
+async function removeQuestionAudio() {
+  var key = recordingKey(getCurrentQuestion());
+  if (!key) return;
+  try { await audioStore('delete', key); audioMessage('已移除本机录音。'); }
+  catch (_) { audioMessage('无法移除录音，请检查浏览器存储权限。'); }
+}
 function speak(text, lang) {
+  stopRecording();
   if (!voiceEnabled || !text || !('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   var utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = lang || 'zh-CN';
-  var isEnglish = String(utterance.lang).toLowerCase().indexOf('en') === 0;
-  var ttsConfig = appData && appData.ttsConfig ? appData.ttsConfig : {};
-  utterance.rate = isEnglish ? (ttsConfig.rateEn || 0.88) : (ttsConfig.rateZh || 0.88);
-  utterance.pitch = ttsConfig.pitch || 1;
+  var isEnglish = String(lang || '').toLowerCase().indexOf('en') === 0;
+  utterance.lang = isEnglish ? 'en-US' : 'zh-CN';
+  var config = appData && appData.ttsConfig ? appData.ttsConfig : {};
+  utterance.rate = isEnglish ? (config.rateEn || 0.88) : (config.rateZh || 0.88);
+  utterance.pitch = config.pitch || 1;
   var voice = pickVoice(utterance.lang);
   if (voice) utterance.voice = voice;
   window.speechSynthesis.speak(utterance);
@@ -598,6 +678,7 @@ function renderModuleSummary() {
 }
 
 function renderQuestion() {
+  stopRecording();
   var module = getCurrentModule();
   var questions = getQuestions(module);
   var question = getCurrentQuestion();
@@ -845,6 +926,8 @@ async function loadContent() {
 function bindEvents() {
   initIntroCard();
 
+  if (el.audioFile) el.audioFile.addEventListener('change', function() { saveQuestionAudio(el.audioFile.files[0]); el.audioFile.value = ''; });
+  if (el.removeAudio) el.removeAudio.addEventListener('click', removeQuestionAudio);
   if (el.voiceSelect) {
     el.voiceSelect.addEventListener('change', function() {
       selectedVoiceLocale = el.voiceSelect.value || 'zh-CN';
@@ -864,9 +947,12 @@ function bindEvents() {
   if (el.voiceToggle) {
     el.voiceToggle.addEventListener('click', function() {
       voiceEnabled = !voiceEnabled;
-      if (!voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (!voiceEnabled) { stopRecording(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
       el.voiceToggle.classList.toggle('active', voiceEnabled);
-      if (el.voiceToggleIcon) el.voiceToggleIcon.textContent = voiceEnabled ? '🔊' : '🔇';
+      if (el.voiceToggleIcon) el.voiceToggleIcon.classList.toggle('is-muted', !voiceEnabled);
+      el.voiceToggle.setAttribute('aria-pressed', String(voiceEnabled));
+      el.voiceToggle.setAttribute('aria-label', voiceEnabled ? '关闭语音' : '开启语音');
+      el.voiceToggle.setAttribute('title', voiceEnabled ? '关闭语音' : '开启语音');
       if (el.voiceToggleText) el.voiceToggleText.textContent = voiceEnabled ? '语音开' : '语音关';
     });
   }
@@ -883,7 +969,7 @@ function bindEvents() {
       var question = getCurrentQuestion();
       if (!question) return;
       el.speakQuestionBtn.classList.add('speaking');
-      speak(question.tts || question.prompt, question.lang || 'zh-CN');
+      playQuestion(question);
       window.setTimeout(function() {
         el.speakQuestionBtn.classList.remove('speaking');
       }, 1200);
@@ -1016,20 +1102,37 @@ function initPWA() {
     });
   }
 
+  var standalone = !!navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (el.installBtn && !standalone) el.installBtn.hidden = false;
+
   window.addEventListener('beforeinstallprompt', function(event) {
     event.preventDefault();
     deferredInstallPrompt = event;
     if (el.installBtn) el.installBtn.hidden = false;
   });
 
+  window.addEventListener('appinstalled', function() {
+    deferredInstallPrompt = null;
+    if (el.installBtn) el.installBtn.hidden = true;
+    if (el.installHint) el.installHint.hidden = true;
+  });
+
   if (el.installBtn) {
-    el.installBtn.addEventListener('click', function() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      deferredInstallPrompt.userChoice.finally(function() {
+    el.installBtn.addEventListener('click', async function() {
+      if (deferredInstallPrompt) {
+        var promptEvent = deferredInstallPrompt;
         deferredInstallPrompt = null;
-        el.installBtn.hidden = true;
-      });
+        await promptEvent.prompt();
+        try { await promptEvent.userChoice; } catch (_) { /* browser dismissed the prompt */ }
+        return;
+      }
+      if (!el.installHint) return;
+      var isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+        (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+      el.installHint.textContent = isAppleMobile
+        ? '在 Safari 中点“分享”，再选择“添加到主屏幕”。'
+        : '打开浏览器菜单，选择“安装应用”或“添加到主屏幕”。';
+      el.installHint.hidden = false;
     });
   }
 }

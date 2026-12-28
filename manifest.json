@@ -9,14 +9,43 @@
   "background_color": "#e8eff6",
   "theme_color": "#e8eff6",
   "lang": "zh-CN",
-  "categories": ["education", "kids"],
+  "categories": [
+    "education",
+    "kids"
+  ],
   "icons": [
-    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "./assets/sprout-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/sprout-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/sprout-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./assets/sprout-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "开始今天的学习", "short_name": "开始学习", "description": "进入星芽课堂练习语文、数学和科学。", "url": "./index.html" }
-  ]
+    {
+      "name": "开始今天的学习",
+      "short_name": "开始学习",
+      "description": "进入星芽课堂练习语文、数学和科学。",
+      "url": "./index.html"
+    }
+  ],
+  "id": "./"
 }

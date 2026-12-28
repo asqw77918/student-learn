@@ -9,9 +9,11 @@
   <meta name="apple-mobile-web-app-title" content="星芽课堂" />
   <meta name="description" content="星芽课堂：面向小学一年级的语文、数学、科学互动学习平台" />
   <title>星芽课堂 · 一年级学习乐园</title>
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json?v=5.3.0" />
+  <link rel="icon" href="./assets/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48" />
+  <link rel="icon" href="./assets/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/sprout-180.png" sizes="180x180" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -27,9 +29,10 @@
         <label class="voice-label" for="voice-select">朗读声音</label>
         <select id="voice-select" class="voice-select" aria-label="选择中文普通话或美式英语语音"><option value="">系统语音</option></select>
         <button id="voice-preview-btn" class="icon-control voice-preview-btn" type="button">试听</button>
-        <button id="voice-toggle" class="icon-control active" type="button" aria-label="关闭语音"><span id="voice-toggle-icon">◖</span><span id="voice-toggle-text">语音开</span></button>
-        <button id="install-btn" class="icon-control" type="button" hidden>安装到设备</button>
+        <button id="voice-toggle" class="icon-control active" type="button" aria-label="关闭语音" aria-pressed="true" title="关闭语音"><svg id="voice-toggle-icon" class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path class="sound-wave" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="mute-cross" d="m16 9 5 6m0-6-5 6"/></svg><span id="voice-toggle-text">语音开</span></button>
+        <button id="install-btn" class="icon-control" type="button" title="安装到设备" aria-label="安装到设备" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M5 17v3h14v-3"/></svg><span>安装</span></button>
       </div>
+      <p id="install-hint" class="install-hint" role="status" aria-live="polite" hidden></p>
     </header>
 
     <main id="home" class="page">
@@ -61,11 +64,11 @@
             </div>
             <div id="topic-chips" class="topic-chips" aria-label="本学科内容"></div>
             <article id="question-card" class="question-card">
-              <div class="question-top"><span id="question-count" class="question-count">1 / 10</span><span id="question-topic" class="question-topic"></span><button id="speak-question-btn" class="speak-btn" type="button" aria-label="朗读题目">♫</button></div>
+              <div class="question-top"><span id="question-count" class="question-count">1 / 10</span><span id="question-topic" class="question-topic"></span><button id="speak-question-btn" class="speak-btn" type="button" aria-label="朗读题目" title="朗读题目"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg></button></div>
               <div class="question-visual"><span id="visual-emoji">🌱</span><strong id="visual-text">准备开始</strong></div>
               <h3 id="question-title">题目</h3><p id="question-prompt">请选择正确答案。</p>
               <div id="option-list" class="option-list"></div><p id="feedback" class="feedback" aria-live="polite"></p>
-              <div class="question-actions"><button id="prev-question-btn" class="text-btn" type="button">上一题</button><button id="next-question-btn" class="next-btn" type="button">下一题 <span aria-hidden="true">›</span></button></div>
+              <div class="question-actions"><button id="prev-question-btn" class="text-btn" type="button">上一题</button><button id="next-question-btn" class="next-btn" type="button">下一题 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
             </article>
           </section>
 
@@ -81,13 +84,14 @@
     <section id="parent-modal" class="parent-modal" hidden>
       <div class="parent-backdrop" id="parent-backdrop"></div>
       <aside id="parent-view" class="parent-view glass parent-card-modal" role="dialog" aria-modal="true" aria-labelledby="parent-title">
-        <div class="parent-head"><div><p class="eyebrow">陪伴与奖励</p><h2 id="parent-title">家长中心</h2><p class="parent-subtitle">看看今天学到哪里，再一起选个小奖励。</p></div><button id="parent-close" class="close-btn" type="button" aria-label="关闭家长中心">×</button></div>
+        <div class="parent-head"><div><p class="eyebrow">陪伴与奖励</p><h2 id="parent-title">家长中心</h2><p class="parent-subtitle">看看今天学到哪里，再一起选个小奖励。</p></div><button id="parent-close" class="close-btn" type="button" aria-label="关闭家长中心" title="关闭"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
         <div class="parent-stats"><div><strong id="progress-stars">0</strong><span>可用积分</span></div><div><strong id="progress-correct">0</strong><span>答对题数</span></div><div><strong id="progress-wrong">0</strong><span>再练次数</span></div><div><strong id="progress-time">00:00</strong><span>学习时长</span></div></div>
         <div class="parent-note"><h3>学习小结</h3><p id="parent-summary">开始练习后，这里会显示学习进度。</p></div>
         <div class="exchange-panel"><div class="exchange-title"><div><p class="eyebrow">把努力变成期待</p><h3>积分兑换</h3></div><span class="exchange-balance">✦ <b id="exchange-balance">0</b></span></div><p class="exchange-help">答对一道题得 1 分。奖励由家长确认并准备。</p><div id="exchange-list" class="exchange-list"></div><p id="exchange-message" class="exchange-message" aria-live="polite">选一个想要的奖励吧。</p>
           <div class="custom-exchange"><input id="custom-reward" type="text" maxlength="24" placeholder="自定义奖励，比如一起读绘本" aria-label="自定义奖励名称"/><input id="custom-cost" type="number" min="1" step="1" placeholder="积分" aria-label="兑换所需积分"/><button id="custom-exchange-btn" class="soft-btn" type="button">兑换</button></div>
         </div>
         <div class="parent-grid"><div class="parent-note"><h3>需要再练</h3><ul id="wrong-bank" class="wrong-bank"><li>还没有错题，继续探索吧。</li></ul></div><div class="parent-note"><h3>兑换记录</h3><ul id="exchange-log" class="exchange-log"><li>还没有兑换记录。</li></ul></div></div>
+        <div class="parent-note"><h3>真人朗读</h3><p>可为当前题目添加家长录制的朗读音频。仅保存在此浏览器，优先于系统语音播放。</p><label class="audio-upload">添加当前题录音<input id="question-audio-file" type="file" accept="audio/*" /></label><button id="remove-question-audio" class="text-btn" type="button">移除录音</button><p id="audio-status" role="status"></p><p class="voice-source-note"><a href="https://huggingface.co/spaces/webml-community/kokoro-webgpu" target="_blank" rel="noopener noreferrer">体验 Kokoro 浏览器自然语音</a>（在线演示，需要网络）</p></div>
         <p class="parent-footnote">课程练习用于巩固与启发，不替代校内教材。请结合老师的教学进度安排。</p>
       </aside>
     </section>
